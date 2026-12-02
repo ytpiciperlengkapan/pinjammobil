@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sistem Layanan Kendaraan</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    *{ font-family: 'Poppins', sans-serif; box-sizing: border-box; }
+    body{
+      background: linear-gradient(135deg,#0072ff,#00c6ff);
+      min-height:100vh;
+      padding:30px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .main-card{ background:white; border-radius:30px; padding:40px; width: 100%; max-width:1200px; margin:auto; box-shadow:0 20px 50px rgba(0,0,0,0.15); }
+    .logo{ max-width:110px; height: auto; object-fit:contain; }
+    .title{ font-size:36px; font-weight:700; color:#14213d; margin-bottom:10px; line-height: 1.2; }
+    .subtitle{ color:#6b7280; font-size:16px; line-height: 1.4; }
+
+    .nav-custom { display: flex; justify-content: center; gap: 8px; margin-bottom: 25px; border-bottom: 2px solid #edf2f7; padding-bottom: 15px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .nav-link-custom { background: #f3f4f6; color: #4b5563; border-radius: 12px; padding: 10px 16px; font-weight: 600; font-size: 14px; text-decoration: none; display: flex; align-items: center; gap: 6px; transition: all 0.3s ease; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    .nav-link-custom:hover { background: #e5e7eb; color: #1f2937; }
+    .nav-link-custom.active-tab { background: #2563eb; color: white !important; box-shadow: 0 4px 12px rgba(37,99,235,0.2); }
+
+    .info-box{ background:#edf4ff; border-radius:15px; padding:15px 20px; margin-top:15px; margin-bottom:25px; color:#355caa; font-weight:500; display:flex; align-items:center; gap:12px; font-size: 14px; }
+    .section-title{ color:#1d4ed8; font-weight:700; font-size:24px; margin-top:30px; margin-bottom:20px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #e5e7eb; padding-bottom:10px; }
+    .form-label{ font-weight:600; color:#1f2937; margin-bottom:8px; font-size: 15px; }
+    .form-control, .form-select{ border-radius:14px; min-height:54px; border:1px solid #d1d5db; padding-left:18px; font-size:16px; transition:all .3s ease; color: #374151; }
+    .form-control:focus, .form-select:focus{ border-color:#3b82f6; box-shadow:0 0 0 4px rgba(59,130,246,0.15); }
+    textarea.form-control{ min-height:110px; padding-top:15px; resize:none; }
+
+    #sig-canvas{ width:100%; height:200px; border:2px dashed #c7d2fe; border-radius:20px; background:#fafcff; cursor:crosshair; display: block; touch-action: none; }
+    .signature-box{ position:relative; }
+    .signature-text{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; color:#64748b; pointer-events:none; width: 90%; }
+    .signature-text i{ font-size:30px; margin-bottom:8px; color:#4f46e5; }
+    .policy-box{ background:#edf4ff; border-radius:18px; padding:20px; color:#355caa; font-size: 14px; }
+    .policy-box h5{ font-weight:700; margin-bottom:10px; font-size: 16px; }
+
+    .btn-clear{ border:1px solid #c7d2fe; background:white; border-radius:14px; padding:12px; width:100%; font-weight:600; color:#355caa; transition:.3s; font-size: 15px; }
+    .btn-clear:hover{ background:#edf4ff; }
+    .submit-btn{ background:linear-gradient(90deg,#2563eb,#1d4ed8); border:none; border-radius:16px; height:60px; color:white; font-size:20px; font-weight:600; width:100%; margin-top:25px; transition:.3s; box-shadow:0 10px 25px rgba(37,99,235,.3); }
+    .submit-btn:hover{ transform:translateY(-2px); box-shadow:0 15px 30px rgba(37,99,235,.35); }
+    .submit-btn:disabled{ opacity:.7; transform:none; }
+
+    .success-box{ margin-top:25px; background:#f0fff5; border-radius:20px; padding:25px; display:none; align-items:center; gap:20px; border:1px solid #bbf7d0; }
+    .success-icon{ width:60px; height:60px; border-radius:50%; background:#22c55e; display:flex; align-items:center; justify-content:center; color:white; font-size:28px; flex-shrink:0; }
+    .success-box h4{ color:#15803d; font-weight:700; margin-bottom:5px; font-size: 20px; }
+    .success-box p{ margin:0; color:#374151; font-size: 14px; }
+    .ticket{ color:#2563eb; font-weight:700; font-size:18px; }
+    .driver-container { display: none; }
+    .hidden-section { display: none; }
+
+    .table-responsive { border-radius: 16px; overflow: auto; border: 1px solid #e5e7eb; }
+    .table thead { background-color: #f8fafc; color: #1e293b; }
+    .action-badge { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; border: none; }
+    .badge-pending { background: #fef3c7; color: #d97706; }
+
+    .bulk-container { display: flex; align-items: center; gap: 15px; background: #f8fafc; padding: 15px 20px; border-radius: 16px; border: 1px solid #e5e7eb; }
+    .btn-approve-mass { background-color: #10b981; color: white; border: none; padding: 8px 18px; border-radius: 10px; font-weight: 600; font-size: 14px; transition: 0.2s; }
+    .btn-approve-mass:hover { background-color: #059669; }
+    .btn-decline-mass { background-color: #ef4444; color: white; border: none; padding: 8px 18px; border-radius: 10px; font-weight: 600; font-size: 14px; transition: 0.2s; }
+    .btn-decline-mass:hover { background-color: #dc2626; }
+
+    @media(max-width:768px){
+      body { padding: 10px; }
+      .main-card{ padding:24px 16px; border-radius:24px; }
+      .title{ font-size:24px; text-align:center; margin-top: 10px; }
+      .subtitle{ text-align:center; font-size:14px; }
+      .logo{ max-width:90px; }
+      .nav-custom { gap: 6px; justify-content: flex-start; padding-bottom: 10px; }
+      .nav-link-custom { font-size: 13px; padding: 8px 14px; border-radius: 10px; }
+      .section-title{ font-size:18px; margin-top:20px; gap:8px; }
+      .form-control, .form-select { min-height: 50px; font-size: 15px; border-radius: 12px; padding-left: 14px; }
+      .submit-btn { height: 54px; font-size: 18px; margin-top: 20px; border-radius: 14px; }
+      .bulk-container { flex-direction: column; align-items: flex-start; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="main-card">
+  <div class="row align-items-center mb-2">
+    <div class="col-6 col-md-2 d-flex top-logo justify-content-start align-items-center order-1">
+      <img src="https://lh3.googleusercontent.com/d/1cnUAC2gMK1l54OrK1-DAua9EfsiBx9Ru" class="logo" alt="Logo YTP">
+    </div>
+    <div class="col-6 col-md-2 d-flex top-logo justify-content-end align-items-center order-2 order-md-3">
+      <img src="https://lh3.googleusercontent.com/d/1m9u6QCIZcb6bsvnOekJWloelD1nkPXAZ" class="logo" alt="Logo ICI">
+    </div>
+    <div class="col-12 col-md-8 text-center order-3 order-md-2 mt-3 mt-md-0">
+      <div class="title" id="mainTitle">Form Peminjaman Kendaraan & Antar Jemput</div>
+      <div class="subtitle fw-bold text-danger text-uppercase mb-1" style="font-size: 13px; letter-spacing: 1px;">
+        <i class="fa-solid fa-lock me-1"></i> Internal Only
+      </div>
+      <div class="subtitle" id="mainSubtitle">Silakan isi data peminjaman kendaraan dengan lengkap dan benar</div>
+    </div>
+  </div>
+
+  <div class="nav-custom">
+    <div class="nav-link-custom active-tab" id="tab-peminjaman" onclick="switchTab('peminjaman')">
+      <i class="fa-solid fa-car"></i> Pinjam
+    </div>
+    <div class="nav-link-custom" id="tab-admin" onclick="requestAdminAuth()">
+      <i class="fa-solid fa-user-shield"></i> Admin
+    </div>
+  </div>
+
+  <!-- ================= FORM PEMINJAMAN ================= -->
+  <div id="peminjamanSection">
+    <div class="info-box">
+      <i class="fa-solid fa-circle-info"></i>
+      <span>Permintaan kendaraan akan diproses setelah data berhasil dikirim.</span>
+    </div>
+    <form id="vehicleForm">
+      <div class="section-title"><i class="fa-solid fa-user"></i> DATA PEMINJAM</div>
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label class="form-label">Nama Peminjam</label>
+          <input type="text" id="nama" class="form-control" placeholder="Masukkan nama lengkap" required>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label class="form-label">Divisi</label>
+          <select id="divisi" class="form-select" required>
+            <option value="">Pilih Divisi</option>
+            <option value="YTP">YTP</option>
+            <option value="ICI">ICI</option>
+          </select>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label class="form-label">No. WhatsApp</label>
+          <input type="tel" id="wa" class="form-control" placeholder="08xxxxxxxxxx" required>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label class="form-label">Email</label>
+          <input type="email" id="email" class="form-control" placeholder="nama@email.com" required>
+        </div>
+      </div>
+
+      <div class="section-title"><i class="fa-solid fa-car"></i> INFORMASI KENDARAAN</div>
+      <div class="row">
+        <div class="col-md-3 mb-3">
+          <label class="form-label">Jenis Kendaraan</label>
+          <select id="kendaraan" class="form-select" required>
+            <option value="">Pilih Kendaraan</option>
+            <option value="Pick Up B 9112 UAQ">1. Pick Up B 9112 UAQ (2 orang)</option>
+            <option value="Avanza B 2215 UYW">2. Avanza B 2215 UYW (6 Orang)</option>
+            <option value="Bus B 7291 UDB">3. Bus B 7291 UDB (31 Orang)</option>
+            <option value="HIACE B 7599 SDB">4. HIACE B 7599 SDB (14 Orang)</option>
+            <option value="ELF B 7847 UDA">5. ELF B 7847 UDA (20 Orang)</option>
+            <option value="Wuling Mitra EV B 2053 UNP (Listrik)">6. Wuling Mitra EV B 2053 UNP (Listrik) (8 Orang)</option>
+            <option value="Toyota Calya">7. Toyota Calya (6 Orang)</option>
+            <option value="Wuling Eksion">8. Wuling Eksion (5 Orang)</option>
+            <option value="Mobil Lainnya">9. Mobil Lainnya</option>
+          </select>
+        </div>
+        <div class="col-md-3 mb-3">
+          <label class="form-label">Jumlah Penumpang</label>
+          <input type="number" id="jumlahPenumpang" class="form-control" min="1" placeholder="Contoh: 3" required>
+        </div>
+        <div class="col-md-3 mb-3">
+          <label class="form-label">Pengendara</label>
+          <select id="pengendara" class="form-select" required>
+            <option value="Bawa Sendiri">Bawa Sendiri</option>
+            <option value="Driver YTP">Driver YTP</option>
+          </select>
+        </div>
+        <div class="col-md-3 mb-3 driver-container" id="driverBox">
+          <label class="form-label">Pilih Driver YTP</label>
+          <select id="driver" class="form-select">
+            <option value="">Pilih Driver YTP</option>
+            <option value="Bp. Arya">Bp. Arya</option>
+            <option value="Bp. Riyo">Bp. Riyo</option>
+            <option value="Bp. Gogo">Bp. Gogo</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-title"><i class="fa-solid fa-calendar-days"></i> JADWAL PERJALANAN</div>
+      <div class="row">
+        <div class="col-6 col-md-3 mb-3"><label class="form-label">Tgl Berangkat</label><input type="date" id="tglBerangkat" class="form-control" required></div>
+        <div class="col-6 col-md-3 mb-3"><label class="form-label">Jam Berangkat</label><input type="time" id="jamBerangkat" class="form-control" required></div>
+        <div class="col-6 col-md-3 mb-3"><label class="form-label">Tgl Pulang</label><input type="date" id="tglPulang" class="form-control" required></div>
+        <div class="col-6 col-md-3 mb-3"><label class="form-label">Jam Pulang</label><input type="time" id="jamPulang" class="form-control" required></div>
+        <div class="col-md-6 mb-3"><label class="form-label">Tujuan</label><input type="text" id="tujuan" class="form-control" placeholder="Contoh: Bandung" required></div>
+        <div class="col-md-6 mb-3"><label class="form-label">Keperluan</label><textarea id="keperluan" class="form-control" placeholder="Tuliskan keperluan perjalanan..." required></textarea></div>
+      </div>
+
+      <div class="section-title"><i class="fa-solid fa-pen"></i> PERSETUJUAN</div>
+      <div class="row align-items-stretch">
+        <div class="col-md-8 mb-3">
+          <label class="form-label">Tanda Tangan Peminjam</label>
+          <div class="signature-box">
+            <canvas id="sig-canvas"></canvas>
+            <div class="signature-text" id="sig-helper">
+              <i class="fa-solid fa-signature"></i><div>Silakan tanda tangan di area ini</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4 d-flex flex-column justify-content-between mb-3">
+          <div class="policy-box mb-3">
+            <h5><i class="fa-solid fa-shield-halved"></i> Kebijakan Privasi</h5>
+            <p class="m-0">Data serta tanda tangan digital aman dan hanya digunakan untuk keperluan manifes internal.</p>
+          </div>
+          <button type="button" class="btn-clear" id="sig-clearBtn"><i class="fa-regular fa-trash-can"></i> Hapus Tanda Tangan</button>
+        </div>
+      </div>
+      <button type="submit" class="submit-btn" id="submitBtn"><i class="fa-solid fa-paper-plane"></i> Kirim Permintaan</button>
+    </form>
+  </div>
+
+  <!-- ================= DASHBOARD ADMIN ================= -->
+  <div id="adminSection" class="hidden-section">
+    <div class="section-title"><i class="fa-solid fa-table-list"></i> KELOLA STATUS TIKET OPERASIONAL</div>
+
+    <div class="bulk-container mb-3" id="adminBulkContainer" style="display: none;">
+      <div class="form-check d-flex align-items-center gap-2">
+        <input class="form-check-input" type="checkbox" id="checkAllTickets" onchange="toggleSelectAll(this)">
+        <label class="form-check-label fw-bold text-dark" for="checkAllTickets" style="cursor:pointer;">Semua</label>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn-approve-mass" onclick="processBulkAction('Approved')">
+          <i class="fa-solid fa-check"></i> Approve
+        </button>
+        <button class="btn-decline-mass" onclick="processBulkAction('Declined')">
+          <i class="fa-solid fa-xmark"></i> Decline
+        </button>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th width="40px" class="text-center">Pilih</th>
+            <th>No Tiket</th>
+            <th>Peminjam</th>
+            <th>Armada</th>
+            <th>Tujuan</th>
+            <th>Status</th>
+            <th class="text-center">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="adminTableBody">
+          <tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Memuat data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="success-box" id="successBox">
+    <div class="success-icon"><i class="fa-solid fa-check"></i></div>
+    <div>
+      <h4 id="successTitle">Permintaan Berhasil!</h4>
+      <p id="successMsg">Nomor Tiket: <span class="ticket" id="ticketId">...</span> • Mohon cek email konfirmasi Anda.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PASSWORD ADMIN -->
+<div class="modal fade" id="authModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 20px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" style="color: #1e293b;">Akses Terproteksi - ADMIN</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-4">
+        <div class="mb-3">
+          <label class="form-label">Masukkan Password Admin</label>
+          <input type="password" id="authPasswordInput" class="form-control" placeholder="******" style="min-height:48px;">
+        </div>
+        <div id="authErrorMsg" class="text-danger small fw-bold" style="display:none; margin-top:-5px;">Password salah.</div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" style="border-radius:10px;">Batal</button>
+        <button type="button" class="btn btn-primary" id="confirmAuthBtn" style="border-radius:10px; background:#2563eb;">Masuk Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KEPUTUSAN ADMIN -->
+<div class="modal fade" id="adminActionModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content" style="border-radius: 20px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" style="color: #1e293b;"><i class="fa-solid fa-user-check text-primary"></i> Form Verifikasi Admin</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-4">
+        <input type="hidden" id="modalTargetTicket">
+        <div class="mb-4">
+          <label class="form-label text-dark fw-bold">1. Status Keputusan</label>
+          <div class="d-flex gap-4 mt-2">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="modalActionStatus" id="modalApprove" value="Approved" checked>
+              <label class="form-check-label text-success fw-bold" for="modalApprove"><i class="fa-solid fa-circle-check"></i> Approve</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="modalActionStatus" id="modalDecline" value="Declined">
+              <label class="form-check-label text-danger fw-bold" for="modalDecline"><i class="fa-solid fa-circle-xmark"></i> Decline</label>
+            </div>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label text-dark fw-bold">2. Item Fasilitas yang Disetujui</label>
+          <div class="row g-3">
+            <div class="col-6 col-md-3"><div class="form-check p-3 border rounded-3 bg-light"><input class="form-check-input ms-0 me-2" type="checkbox" id="mCheckArmada" checked><label class="form-check-label fw-semibold" for="mCheckArmada">Unit Armada</label></div></div>
+            <div class="col-6 col-md-3"><div class="form-check p-3 border rounded-3 bg-light"><input class="form-check-input ms-0 me-2" type="checkbox" id="mCheckDriver" checked><label class="form-check-label fw-semibold" for="mCheckDriver">Driver</label></div></div>
+            <div class="col-6 col-md-3"><div class="form-check p-3 border rounded-3 bg-light"><input class="form-check-input ms-0 me-2" type="checkbox" id="mCheckBbm" checked><label class="form-check-label fw-semibold" for="mCheckBbm">BBM & Tol</label></div></div>
+            <div class="col-6 col-md-3"><div class="form-check p-3 border rounded-3 bg-light"><input class="form-check-input ms-0 me-2" type="checkbox" id="mCheckOvertime"><label class="form-check-label fw-semibold" for="mCheckOvertime">Izin Lembur</label></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-secondary py-2 px-3" data-bs-dismiss="modal" style="border-radius:12px;">Batal</button>
+        <button type="button" class="btn btn-primary py-2 px-4" id="submitAdminActionBtn" style="border-radius:12px;">Proses Tiket</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const currentPage = "<?= typeof page !== 'undefined' ? page : '' ?>";
+
+  let bootstrapAuthModal;
+  let bootstrapAdminActionModal;
+  let isSigned = false;
+  let canvas, ctx, drawing = false;
+  const DEFAULT_SUCCESS_MSG = 'Nomor Tiket: <span class="ticket" id="ticketId">...</span> • Mohon cek email konfirmasi Anda.';
+
+  // Escape HTML agar input pengguna tidak bisa menyuntik script ke dashboard admin
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    bootstrapAuthModal = new bootstrap.Modal(document.getElementById('authModal'));
+    bootstrapAdminActionModal = new bootstrap.Modal(document.getElementById('adminActionModal'));
+
+    document.getElementById('confirmAuthBtn').addEventListener('click', submitAdminAuth);
+    document.getElementById('authPasswordInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') submitAdminAuth();
+    });
+
+    setupMinDates();
+    setupCanvasSignature();
+    setupDriverContainerLogic();
+    setupFormSubmission();
+    setupAdminModalActionSubmission();
+
+    // ?page=admin tetap wajib password
+    if (currentPage === 'admin') {
+      switchTab('peminjaman');
+      requestAdminAuth();
+    } else {
+      switchTab('peminjaman');
+    }
+  });
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.nav-link-custom').forEach(el => el.classList.remove('active-tab'));
+    document.getElementById('peminjamanSection').style.display = 'none';
+    document.getElementById('adminSection').style.display = 'none';
+    document.getElementById('successBox').style.display = 'none';
+
+    const subEl = document.getElementById('mainSubtitle');
+
+    if (tabId === 'admin') {
+      document.getElementById('tab-admin').classList.add('active-tab');
+      document.getElementById('adminSection').style.display = 'block';
+      subEl.innerText = "Kelola dan setujui pengajuan peminjaman kendaraan";
+      loadAdminData();
+    } else {
+      document.getElementById('tab-peminjaman').classList.add('active-tab');
+      document.getElementById('peminjamanSection').style.display = 'block';
+      subEl.innerText = "Silakan isi data peminjaman kendaraan dengan lengkap dan benar";
+    }
+  }
+
+  // ===== AUTH ADMIN =====
+  function requestAdminAuth() {
+    document.getElementById('authPasswordInput').value = '';
+    document.getElementById('authErrorMsg').style.display = 'none';
+    bootstrapAuthModal.show();
+    setTimeout(() => document.getElementById('authPasswordInput').focus(), 300);
+  }
+
+  function submitAdminAuth() {
+    const btn = document.getElementById('confirmAuthBtn');
+    const inputPass = document.getElementById('authPasswordInput').value;
+    btn.disabled = true;
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (res && res.success) {
+          bootstrapAuthModal.hide();
+          switchTab('admin');
+        } else {
+          document.getElementById('authErrorMsg').style.display = 'block';
+        }
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false;
+        alert("Gagal verifikasi: " + err.message);
+      })
+      .verifyMenuPassword('admin', inputPass);
+  }
+
+  // ===== FORM PEMINJAMAN =====
+  function setupMinDates() {
+    const today = new Date();
+    const iso = today.getFullYear() + '-' +
+      String(today.getMonth() + 1).padStart(2, '0') + '-' +
+      String(today.getDate()).padStart(2, '0');
+    document.getElementById('tglBerangkat').min = iso;
+    document.getElementById('tglPulang').min = iso;
+  }
+
+  function setupDriverContainerLogic() {
+    const pengendaraSelect = document.getElementById('pengendara');
+    pengendaraSelect.addEventListener('change', function () {
+      const dbx = document.getElementById('driverBox');
+      const dsl = document.getElementById('driver');
+      if (this.value === 'Driver YTP') {
+        dbx.style.display = 'block';
+        dsl.setAttribute('required', 'true');
+      } else {
+        dbx.style.display = 'none';
+        dsl.removeAttribute('required');
+        dsl.value = '';
+      }
+    });
+  }
+
+  function setupFormSubmission() {
+    const vForm = document.getElementById('vehicleForm');
+    vForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const tglB = document.getElementById('tglBerangkat').value;
+      const tglP = document.getElementById('tglPulang').value;
+      if (tglP < tglB) {
+        alert("Tanggal pulang tidak boleh lebih awal dari tanggal berangkat.");
+        return;
+      }
+
+      const sBtn = document.getElementById('submitBtn');
+      sBtn.disabled = true;
+      sBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses Data...';
+
+      const formData = {
+        nama: document.getElementById('nama').value.trim(),
+        divisi: document.getElementById('divisi').value,
+        wa: document.getElementById('wa').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        kendaraan: document.getElementById('kendaraan').value,
+        jumlahPenumpang: document.getElementById('jumlahPenumpang').value,
+        pengendara: document.getElementById('pengendara').value,
+        driver: document.getElementById('driver').value,
+        tglBerangkat: tglB,
+        jamBerangkat: document.getElementById('jamBerangkat').value,
+        tglPulang: tglP,
+        jamPulang: document.getElementById('jamPulang').value,
+        tujuan: document.getElementById('tujuan').value.trim(),
+        keperluan: document.getElementById('keperluan').value.trim(),
+        signature: isSigned ? canvas.toDataURL("image/png") : "No Signature"
+      };
+
+      function resetBtn() {
+        sBtn.disabled = false;
+        sBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Permintaan';
+      }
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          resetBtn();
+          if (res.success) {
+            vForm.reset();
+            document.getElementById('driverBox').style.display = 'none';
+            clearSignatureCanvas();
+            document.getElementById('peminjamanSection').style.display = 'none';
+            document.getElementById('successTitle').innerText = "Permintaan Berhasil!";
+            document.getElementById('successMsg').innerHTML = DEFAULT_SUCCESS_MSG;
+            document.getElementById('ticketId').innerText = res.ticket;
+            document.getElementById('successBox').style.display = 'flex';
+          } else {
+            alert("Error sistem: " + res.error);
+          }
+        })
+        .withFailureHandler(function (err) {
+          resetBtn();
+          alert("Gagal mengirim: " + err.message);
+        })
+        .processPeminjaman(formData);
+    });
+  }
+
+  // ===== DASHBOARD ADMIN =====
+  function loadAdminData() {
+    const tbody = document.getElementById('adminTableBody');
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Memuat data tiket pending...</td></tr>';
+    document.getElementById('adminBulkContainer').style.display = 'none';
+    document.getElementById('checkAllTickets').checked = false;
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res.success) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat: ' + esc(res.error) + '</td></tr>';
+          return;
+        }
+        if (res.data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-circle-check text-success fs-4 mb-2 d-block"></i> Semua tiket sudah terproses.</td></tr>';
+          return;
+        }
+        document.getElementById('adminBulkContainer').style.display = 'flex';
+        let html = '';
+        res.data.forEach(row => {
+          const t = esc(row.ticket);
+          html += '<tr>' +
+            '<td class="text-center"><input type="checkbox" class="form-check-input admin-ticket-checkbox" value="' + t + '"></td>' +
+            '<td><code class="fw-bold">' + t + '</code></td>' +
+            '<td><div class="fw-semibold">' + esc(row.nama) + '</div><small class="text-muted">' + esc(row.divisi) + '</small></td>' +
+            '<td>' + esc(row.kendaraan) + '</td>' +
+            '<td>' + esc(row.textTujuan) + '</td>' +
+            '<td><span class="action-badge badge-pending">' + esc(row.status) + '</span></td>' +
+            '<td class="text-center"><button class="btn btn-sm btn-primary px-3 rounded-pill" data-ticket="' + t + '" onclick="openAdminActionModal(this.dataset.ticket)"><i class="fa-solid fa-gavel"></i> Opsi</button></td>' +
+            '</tr>';
+        });
+        tbody.innerHTML = html;
+      })
+      .withFailureHandler(function (err) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat: ' + esc(err.message) + '</td></tr>';
+      })
+      .getAdminDashboardData();
+  }
+
+  function openAdminActionModal(ticket) {
+    document.getElementById('modalTargetTicket').value = ticket;
+    document.getElementById('modalApprove').checked = true;
+    document.getElementById('mCheckArmada').checked = true;
+    document.getElementById('mCheckDriver').checked = true;
+    document.getElementById('mCheckBbm').checked = true;
+    document.getElementById('mCheckOvertime').checked = false;
+    bootstrapAdminActionModal.show();
+  }
+
+  function setupAdminModalActionSubmission() {
+    document.getElementById('submitAdminActionBtn').addEventListener('click', function () {
+      const thisBtn = this;
+      const targetTicket = document.getElementById('modalTargetTicket').value;
+      const decision = document.querySelector('input[name="modalActionStatus"]:checked').value;
+
+      thisBtn.disabled = true;
+      thisBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses...';
+
+      const kriteriaArr = [];
+      if (document.getElementById('mCheckArmada').checked) kriteriaArr.push("Unit Armada");
+      if (document.getElementById('mCheckDriver').checked) kriteriaArr.push("Driver Fasilitas");
+      if (document.getElementById('mCheckBbm').checked) kriteriaArr.push("BBM & Tol");
+      if (document.getElementById('mCheckOvertime').checked) kriteriaArr.push("Izin Overtime");
+
+      const kriteriaString = decision === "Approved" ? kriteriaArr.join(", ") : "Ditolak oleh Admin";
+
+      function done() {
+        thisBtn.disabled = false;
+        thisBtn.innerHTML = 'Proses Tiket';
+        bootstrapAdminActionModal.hide();
+      }
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          done();
+          if (!res.success) alert("Gagal memproses keputusan: " + res.error);
+          loadAdminData();
+        })
+        .withFailureHandler(function (err) {
+          done();
+          alert("Gagal memproses keputusan: " + err.message);
+        })
+        .updateStatusToDriver(targetTicket, decision, kriteriaString);
+    });
+  }
+
+  function toggleSelectAll(masterCb) {
+    document.querySelectorAll('.admin-ticket-checkbox').forEach(cb => { cb.checked = masterCb.checked; });
+  }
+
+  function processBulkAction(decisionStatus) {
+    const selectedTickets = [];
+    document.querySelectorAll('.admin-ticket-checkbox:checked').forEach(cb => selectedTickets.push(cb.value));
+
+    if (selectedTickets.length === 0) {
+      alert("Pilih minimal satu tiket untuk diproses massal!");
+      return;
+    }
+    if (!confirm("Proses massal (" + decisionStatus + ") untuk " + selectedTickets.length + " tiket?")) return;
+
+    document.getElementById('adminTableBody').innerHTML =
+      '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Memproses tindakan massal...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res.success) alert("Gagal memproses aksi massal: " + res.error);
+        loadAdminData();
+      })
+      .withFailureHandler(function (err) {
+        alert("Gagal memproses aksi massal: " + err.message);
+        loadAdminData();
+      })
+      .processBulkAdminAction(selectedTickets, decisionStatus);
+  }
+
+  // ===== TANDA TANGAN =====
+  function setupCanvasSignature() {
+    canvas = document.getElementById('sig-canvas');
+    ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      canvas.width = rect.width;
+      canvas.height = 200;
+      clearSignatureCanvas();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    setTimeout(resizeCanvas, 300);
+
+    const helper = document.getElementById('sig-helper');
+
+    function startDrawing(e) {
+      drawing = true;
+      isSigned = true;
+      if (helper) helper.style.display = 'none';
+      draw(e);
+    }
+    function stopDrawing() { drawing = false; ctx.beginPath(); }
+    function draw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1e3a8a';
+      let clientX = e.clientX, clientY = e.clientY;
+      if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+      }
+      const rect = canvas.getBoundingClientRect();
+      ctx.lineTo(clientX - rect.left, clientY - rect.top);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(clientX - rect.left, clientY - rect.top);
+    }
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mouseup', stopDrawing);
+    canvas.addEventListener('mouseleave', stopDrawing);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('touchstart', startDrawing, { passive: false });
+    canvas.addEventListener('touchend', stopDrawing);
+    canvas.addEventListener('touchmove', draw, { passive: false });
+
+    document.getElementById('sig-clearBtn').addEventListener('click', clearSignatureCanvas);
+  }
+
+  function clearSignatureCanvas() {
+    if (!canvas) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    isSigned = false;
+    const helper = document.getElementById('sig-helper');
+    if (helper) helper.style.display = 'block';
+  }
+</script>
+</body>
+</html>
