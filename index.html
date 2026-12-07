@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistem Layanan Kendaraan</title>
@@ -72,7 +71,6 @@
       .nav-custom{ gap:6px; justify-content:flex-start; padding-bottom:10px; }
       .nav-link-custom{ font-size:13px; padding:8px 14px; border-radius:10px; }
       .section-title{ font-size:18px; margin-top:20px; gap:8px; }
-      /* 16px mencegah iOS auto-zoom saat fokus input, jadi zoom pengguna tidak perlu dimatikan */
       .form-control, .form-select{ min-height:50px; font-size:16px; border-radius:12px; padding-left:14px; }
       .submit-btn{ height:54px; font-size:18px; margin-top:20px; border-radius:14px; }
       .bulk-container{ flex-direction:column; align-items:flex-start; gap:10px; }
@@ -222,8 +220,8 @@
         <label class="form-check-label fw-bold text-dark" for="checkAllTickets" style="cursor:pointer;">Semua</label>
       </div>
       <div class="d-flex gap-2">
-        <button class="btn-approve-mass" onclick="processBulkAction('Approved')"><i class="fa-solid fa-check"></i> Approve</button>
-        <button class="btn-decline-mass" onclick="processBulkAction('Declined')"><i class="fa-solid fa-xmark"></i> Decline</button>
+        <button type="button" class="btn-approve-mass" onclick="processBulkAction('Approved')"><i class="fa-solid fa-check"></i> Approve</button>
+        <button type="button" class="btn-decline-mass" onclick="processBulkAction('Declined')"><i class="fa-solid fa-xmark"></i> Decline</button>
       </div>
     </div>
 
@@ -322,7 +320,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-  const currentPage = "<?= typeof page !== 'undefined' ? page : '' ?>";
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxp1mWB1HSJ4tCkwjJvJg9zhLVJ_i9KgSv8zIXqHCPAP6B9PipsNn9SDz6L4FL6sTwuUg/exec";
   const SUBMIT_TIMEOUT_MS = 45000;
   const SIGNATURE_MAX_WIDTH = 600;
   const DEFAULT_SUCCESS_MSG = 'Nomor Tiket: <span class="ticket" id="ticketId">...</span> • Mohon cek email konfirmasi Anda.';
@@ -333,11 +331,25 @@
   let canvas, ctx, drawing = false, lastCanvasWidth = 0;
   let isSubmitting = false;
 
-  // Escape HTML agar input pengguna tidak bisa menyuntik script ke dashboard admin
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // Kirim request ke Google Apps Script Web App (mengikuti redirect 302 Google secara otomatis)
+  async function callApi(action, payload) {
+    const response = await fetch(WEB_APP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: action, payload: payload || {} })
+    });
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error("Respons server bukan JSON valid: " + text.slice(0, 120));
+    }
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -357,7 +369,6 @@
     setupAdminModalActionSubmission();
 
     switchTab('peminjaman');
-    if (currentPage === 'admin') requestAdminAuth(); // tetap wajib password
   });
 
   function switchTab(tabId) {
@@ -377,7 +388,6 @@
       document.getElementById('tab-peminjaman').classList.add('active-tab');
       document.getElementById('peminjamanSection').style.display = 'block';
       subEl.innerText = "Silakan isi data peminjaman kendaraan dengan lengkap dan benar";
-      // Canvas tidak bisa diukur saat tersembunyi, ukur ulang setelah tampil
       setTimeout(resizeCanvas, 50);
     }
   }
@@ -390,27 +400,112 @@
     setTimeout(() => document.getElementById('authPasswordInput').focus(), 300);
   }
 
-  function submitAdminAuth() {
+  async function submitAdminAuth() {
     const btn = document.getElementById('confirmAuthBtn');
     if (btn.disabled) return;
     const inputPass = document.getElementById('authPasswordInput').value;
     btn.disabled = true;
 
-    google.script.run
-      .withSuccessHandler(function (res) {
-        btn.disabled = false;
-        if (res && res.success) {
-          bootstrapAuthModal.hide();
-          switchTab('admin');
-        } else {
-          document.getElementById('authErrorMsg').style.display = 'block';
-        }
-      })
-      .withFailureHandler(function (err) {
-        btn.disabled = false;
-        alert("Gagal verifikasi: " + (err && err.message ? err.message : err));
-      })
-      .verifyMenuPassword('admin', inputPass);
+    try {
+      const res = await callApi('verifyMenuPassword', { menu: 'admin', password: inputPass });
+      if (res && res.success) {
+        bootstrapAuthModal.hide();
+        switchTab('admin');
+      } else {
+        document.getElementById('authErrorMsg').style.display = 'block';
+      }
+    } catch (err) {
+      alert("Gagal verifikasi: " + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ===== TANDA TANGAN CANVAS =====
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function resizeCanvas() {
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    const newWidth = Math.round(rect.width);
+    const newHeight = Math.round(rect.height || 200);
+    if (newWidth === lastCanvasWidth && canvas.height === newHeight) return;
+
+    const snapshot = isSigned ? canvas.toDataURL("image/png") : null;
+    canvas.width = newWidth;
+    canvas.height = newHeight;
+    lastCanvasWidth = newWidth;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#1e3a8a";
+
+    if (snapshot) {
+      const img = new Image();
+      img.onload = function () {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
+      img.src = snapshot;
+    }
+  }
+
+  function clearSignatureCanvas() {
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    isSigned = false;
+    canvas.classList.remove('sig-error');
+    document.getElementById('sig-helper').style.display = 'block';
+  }
+
+  function setupCanvasSignature() {
+    canvas = document.getElementById('sig-canvas');
+    ctx = canvas.getContext('2d');
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    function startDraw(e) {
+      e.preventDefault();
+      resizeCanvas();
+      drawing = true;
+      isSigned = true;
+      canvas.classList.remove('sig-error');
+      document.getElementById('sig-helper').style.display = 'none';
+      const p = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    }
+
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    function endDraw() {
+      if (!drawing) return;
+      drawing = false;
+      ctx.closePath();
+    }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', moveDraw, { passive: false });
+    window.addEventListener('touchend', endDraw);
+
+    document.getElementById('sig-clearBtn').addEventListener('click', clearSignatureCanvas);
   }
 
   // ===== FORM PEMINJAMAN =====
@@ -421,7 +516,6 @@
     const p = document.getElementById('tglPulang');
     b.min = iso;
     p.min = iso;
-    // Tanggal pulang tidak bisa lebih awal dari tanggal berangkat
     b.addEventListener('change', function () {
       p.min = b.value || iso;
       if (p.value && p.value < p.min) p.value = '';
@@ -443,7 +537,6 @@
     });
   }
 
-  // Batasi jumlah penumpang sesuai kapasitas kendaraan terpilih
   function setupCapacityLogic() {
     const sel = document.getElementById('kendaraan');
     const num = document.getElementById('jumlahPenumpang');
@@ -459,7 +552,6 @@
     });
   }
 
-  // Perkecil tanda tangan agar payload ke server ringan (tetap PNG transparan)
   function getSignatureData() {
     const scale = Math.min(1, SIGNATURE_MAX_WIDTH / canvas.width);
     if (scale === 1) return canvas.toDataURL("image/png");
@@ -474,9 +566,9 @@
     const vForm = document.getElementById('vehicleForm');
     const sBtn = document.getElementById('submitBtn');
 
-    vForm.addEventListener('submit', function (e) {
+    vForm.addEventListener('submit', async function (e) {
       e.preventDefault();
-      if (isSubmitting) return; // cegah kirim ganda / tiket duplikat
+      if (isSubmitting) return;
 
       const tglB = document.getElementById('tglBerangkat').value;
       const tglP = document.getElementById('tglPulang').value;
@@ -527,82 +619,90 @@
         sBtn.innerHTML = SUBMIT_LABEL;
       }
 
-      // Jika server tidak merespons, tombol tidak menggantung selamanya
       const timer = setTimeout(function () {
         if (finished) return;
         resetBtn();
         alert("Server terlalu lama merespons. Permintaan mungkin sudah masuk. Cek email konfirmasi atau hubungi admin sebelum mengirim ulang agar tidak duplikat.");
       }, SUBMIT_TIMEOUT_MS);
 
-      google.script.run
-        .withSuccessHandler(function (res) {
-          finished = true;
-          clearTimeout(timer);
-          resetBtn();
-          if (res && res.success) {
-            vForm.reset();
-            document.getElementById('driverBox').style.display = 'none';
-            document.getElementById('driver').required = false;
-            document.getElementById('jumlahPenumpang').removeAttribute('max');
-            clearSignatureCanvas();
-            document.getElementById('peminjamanSection').style.display = 'none';
-            document.getElementById('successTitle').innerText = "Permintaan Berhasil!";
-            document.getElementById('successMsg').innerHTML = DEFAULT_SUCCESS_MSG;
-            document.getElementById('ticketId').innerText = res.ticket;
-            document.getElementById('successBox').style.display = 'flex';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          } else {
-            alert("Error sistem: " + (res && res.error ? res.error : "Respons server kosong."));
-          }
-        })
-        .withFailureHandler(function (err) {
-          finished = true;
-          clearTimeout(timer);
-          resetBtn();
-          alert("Gagal mengirim: " + (err && err.message ? err.message : err));
-        })
-        .processPeminjaman(formData);
+      try {
+        const res = await callApi('processPeminjaman', formData);
+        finished = true;
+        clearTimeout(timer);
+        resetBtn();
+
+        if (res && res.success) {
+          vForm.reset();
+          document.getElementById('driverBox').style.display = 'none';
+          document.getElementById('driver').required = false;
+          document.getElementById('jumlahPenumpang').removeAttribute('max');
+          clearSignatureCanvas();
+          document.getElementById('peminjamanSection').style.display = 'none';
+          document.getElementById('successTitle').innerText = "Permintaan Berhasil!";
+          document.getElementById('successMsg').innerHTML = DEFAULT_SUCCESS_MSG;
+          document.getElementById('ticketId').innerText = res.ticket || '-';
+          document.getElementById('successBox').style.display = 'flex';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          alert("Error sistem: " + (res && res.error ? res.error : "Respons server kosong."));
+        }
+      } catch (err) {
+        finished = true;
+        clearTimeout(timer);
+        resetBtn();
+        alert("Gagal mengirim: " + (err && err.message ? err.message : err));
+      }
     });
   }
 
   // ===== DASHBOARD ADMIN =====
-  function loadAdminData() {
+  async function loadAdminData() {
     const tbody = document.getElementById('adminTableBody');
     tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Memuat data tiket pending...</td></tr>';
     document.getElementById('adminBulkContainer').style.display = 'none';
     document.getElementById('checkAllTickets').checked = false;
 
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res || !res.success) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat: ' + esc(res && res.error) + '</td></tr>';
-          return;
-        }
-        const rows = res.data || [];
-        if (rows.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-circle-check text-success fs-4 mb-2 d-block"></i> Semua tiket sudah terproses.</td></tr>';
-          return;
-        }
-        document.getElementById('adminBulkContainer').style.display = 'flex';
-        let html = '';
-        rows.forEach(row => {
-          const t = esc(row.ticket);
-          html += '<tr>' +
-            '<td class="text-center"><input type="checkbox" class="form-check-input admin-ticket-checkbox" value="' + t + '" onchange="syncSelectAll()"></td>' +
-            '<td><code class="fw-bold">' + t + '</code></td>' +
-            '<td><div class="fw-semibold">' + esc(row.nama) + '</div><small class="text-muted">' + esc(row.divisi) + '</small></td>' +
-            '<td>' + esc(row.kendaraan) + '</td>' +
-            '<td>' + esc(row.textTujuan) + '</td>' +
-            '<td><span class="action-badge badge-pending">' + esc(row.status) + '</span></td>' +
-            '<td class="text-center"><button class="btn btn-sm btn-primary px-3 rounded-pill" data-ticket="' + t + '" onclick="openAdminActionModal(this.dataset.ticket)"><i class="fa-solid fa-gavel"></i> Opsi</button></td>' +
-            '</tr>';
-        });
-        tbody.innerHTML = html;
-      })
-      .withFailureHandler(function (err) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat: ' + esc(err && err.message) + '</td></tr>';
-      })
-      .getAdminDashboardData();
+    try {
+      const res = await callApi('getAdminTickets', {});
+      if (!res || !res.success) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat: ' + esc(res && res.error) + '</td></tr>';
+        return;
+      }
+      const rows = res.data || [];
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-circle-check text-success fs-4 mb-2 d-block"></i> Semua tiket sudah terproses.</td></tr>';
+        return;
+      }
+      document.getElementById('adminBulkContainer').style.display = 'flex';
+      let html = '';
+      rows.forEach(row => {
+        const t = esc(row.ticket);
+        html += '<tr>' +
+          '<td class="text-center"><input type="checkbox" class="form-check-input admin-ticket-checkbox" value="' + t + '" onchange="syncSelectAll()"></td>' +
+          '<td><code class="fw-bold">' + t + '</code></td>' +
+          '<td><div class="fw-semibold">' + esc(row.nama) + '</div><small class="text-muted">' + esc(row.divisi) + '</small></td>' +
+          '<td>' + esc(row.kendaraan) + '</td>' +
+          '<td>' + esc(row.textTujuan) + '</td>' +
+          '<td><span class="action-badge badge-pending">' + esc(row.status) + '</span></td>' +
+          '<td class="text-center"><button type="button" class="btn btn-sm btn-primary px-3 rounded-pill" data-ticket="' + t + '" onclick="openAdminActionModal(this.dataset.ticket)">Proses</button></td>' +
+          '</tr>';
+      });
+      tbody.innerHTML = html;
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat: ' + esc(err && err.message ? err.message : err) + '</td></tr>';
+    }
+  }
+
+  function toggleSelectAll(master) {
+    document.querySelectorAll('.admin-ticket-checkbox').forEach(cb => {
+      cb.checked = master.checked;
+    });
+  }
+
+  function syncSelectAll() {
+    const all = Array.from(document.querySelectorAll('.admin-ticket-checkbox'));
+    const master = document.getElementById('checkAllTickets');
+    master.checked = all.length > 0 && all.every(cb => cb.checked);
   }
 
   function openAdminActionModal(ticket) {
@@ -616,154 +716,54 @@
   }
 
   function setupAdminModalActionSubmission() {
-    document.getElementById('submitAdminActionBtn').addEventListener('click', function () {
-      const thisBtn = this;
-      if (thisBtn.disabled) return;
-      const targetTicket = document.getElementById('modalTargetTicket').value;
+    document.getElementById('submitAdminActionBtn').addEventListener('click', async function () {
+      const btn = this;
+      if (btn.disabled) return;
+      btn.disabled = true;
+
+      const ticket = document.getElementById('modalTargetTicket').value;
       const decision = document.querySelector('input[name="modalActionStatus"]:checked').value;
+      const facilities = {
+        armada: document.getElementById('mCheckArmada').checked,
+        driver: document.getElementById('mCheckDriver').checked,
+        bbm: document.getElementById('mCheckBbm').checked,
+        overtime: document.getElementById('mCheckOvertime').checked
+      };
 
-      thisBtn.disabled = true;
-      thisBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses...';
-
-      const kriteriaArr = [];
-      if (document.getElementById('mCheckArmada').checked) kriteriaArr.push("Unit Armada");
-      if (document.getElementById('mCheckDriver').checked) kriteriaArr.push("Driver Fasilitas");
-      if (document.getElementById('mCheckBbm').checked) kriteriaArr.push("BBM & Tol");
-      if (document.getElementById('mCheckOvertime').checked) kriteriaArr.push("Izin Overtime");
-
-      const kriteriaString = decision === "Approved" ? kriteriaArr.join(", ") : "Ditolak oleh Admin";
-
-      function done() {
-        thisBtn.disabled = false;
-        thisBtn.innerHTML = 'Proses Tiket';
-        bootstrapAdminActionModal.hide();
-      }
-
-      google.script.run
-        .withSuccessHandler(function (res) {
-          done();
-          if (!res || !res.success) alert("Gagal memproses keputusan: " + (res && res.error ? res.error : "Respons server kosong."));
+      try {
+        const res = await callApi('updateTicketDecision', { ticket: ticket, decision: decision, facilities: facilities });
+        if (res && res.success) {
+          bootstrapAdminActionModal.hide();
           loadAdminData();
-        })
-        .withFailureHandler(function (err) {
-          done();
-          alert("Gagal memproses keputusan: " + (err && err.message ? err.message : err));
-        })
-        .updateStatusToDriver(targetTicket, decision, kriteriaString);
+        } else {
+          alert("Gagal memproses tiket: " + (res && res.error ? res.error : "Error tidak diketahui"));
+        }
+      } catch (err) {
+        alert("Gagal memproses tiket: " + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false;
+      }
     });
   }
 
-  function toggleSelectAll(masterCb) {
-    document.querySelectorAll('.admin-ticket-checkbox').forEach(cb => { cb.checked = masterCb.checked; });
-  }
-
-  // Centang "Semua" otomatis menyesuaikan pilihan baris
-  function syncSelectAll() {
-    const all = document.querySelectorAll('.admin-ticket-checkbox');
-    const checked = document.querySelectorAll('.admin-ticket-checkbox:checked');
-    document.getElementById('checkAllTickets').checked = all.length > 0 && all.length === checked.length;
-  }
-
-  function processBulkAction(decisionStatus) {
-    const selectedTickets = [];
-    document.querySelectorAll('.admin-ticket-checkbox:checked').forEach(cb => selectedTickets.push(cb.value));
-
-    if (selectedTickets.length === 0) {
-      alert("Pilih minimal satu tiket untuk diproses massal!");
+  async function processBulkAction(decision) {
+    const selected = Array.from(document.querySelectorAll('.admin-ticket-checkbox:checked')).map(cb => cb.value);
+    if (selected.length === 0) {
+      alert("Pilih minimal satu tiket terlebih dahulu.");
       return;
     }
-    if (!confirm("Proses massal (" + decisionStatus + ") untuk " + selectedTickets.length + " tiket?")) return;
+    if (!confirm("Yakin ingin " + decision + " " + selected.length + " tiket terpilih?")) return;
 
-    document.getElementById('adminBulkContainer').style.display = 'none';
-    document.getElementById('adminTableBody').innerHTML =
-      '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin"></i> Memproses tindakan massal...</td></tr>';
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        if (!res || !res.success) alert("Gagal memproses aksi massal: " + (res && res.error ? res.error : "Respons server kosong."));
+    try {
+      const res = await callApi('bulkUpdateTickets', { tickets: selected, decision: decision });
+      if (res && res.success) {
         loadAdminData();
-      })
-      .withFailureHandler(function (err) {
-        alert("Gagal memproses aksi massal: " + (err && err.message ? err.message : err));
-        loadAdminData();
-      })
-      .processBulkAdminAction(selectedTickets, decisionStatus);
-  }
-
-  // ===== TANDA TANGAN =====
-  // Hanya ukur ulang jika lebar berubah. Di HP, scroll (address bar naik/turun)
-  // memicu event resize dan sebelumnya menghapus tanda tangan secara tiba-tiba.
-  function resizeCanvas() {
-    if (!canvas) return;
-    const w = Math.round(canvas.getBoundingClientRect().width);
-    if (w === 0 || w === lastCanvasWidth) return;
-    lastCanvasWidth = w;
-    canvas.width = w;
-    canvas.height = 200;
-    clearSignatureCanvas();
-  }
-
-  function setupCanvasSignature() {
-    canvas = document.getElementById('sig-canvas');
-    ctx = canvas.getContext('2d');
-    window.addEventListener('resize', resizeCanvas);
-    setTimeout(resizeCanvas, 300);
-
-    const helper = document.getElementById('sig-helper');
-
-    function pos(e) {
-      const r = canvas.getBoundingClientRect();
-      return {
-        x: (e.clientX - r.left) * (canvas.width / r.width),
-        y: (e.clientY - r.top) * (canvas.height / r.height)
-      };
+      } else {
+        alert("Gagal memproses massal: " + (res && res.error ? res.error : "Error tidak diketahui"));
+      }
+    } catch (err) {
+      alert("Gagal memproses massal: " + (err && err.message ? err.message : err));
     }
-    function startDrawing(e) {
-      e.preventDefault();
-      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-      drawing = true;
-      isSigned = true;
-      canvas.classList.remove('sig-error');
-      if (helper) helper.style.display = 'none';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1e3a8a';
-      const p = pos(e);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x + 0.01, p.y + 0.01); // titik tunggal tetap terlihat
-      ctx.stroke();
-    }
-    function draw(e) {
-      if (!drawing) return;
-      e.preventDefault();
-      const p = pos(e);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-    }
-    function stopDrawing() {
-      drawing = false;
-      ctx.beginPath();
-    }
-
-    // Pointer Events menggantikan mouse + touch terpisah (satu jalur, tanpa event ganda)
-    canvas.addEventListener('pointerdown', startDrawing);
-    canvas.addEventListener('pointermove', draw);
-    canvas.addEventListener('pointerup', stopDrawing);
-    canvas.addEventListener('pointercancel', stopDrawing);
-
-    document.getElementById('sig-clearBtn').addEventListener('click', clearSignatureCanvas);
-  }
-
-  function clearSignatureCanvas() {
-    if (!canvas) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    isSigned = false;
-    const helper = document.getElementById('sig-helper');
-    if (helper) helper.style.display = 'block';
   }
 </script>
 </body>
